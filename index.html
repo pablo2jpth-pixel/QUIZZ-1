@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz — Capacidad de Canal, Multiplexación y Modulación</title>
+<style>
+  :root{
+    --navy:#0a1428;
+    --navy2:#0f1d3a;
+    --panel:#111f3d;
+    --panel2:#152548;
+    --cyan:#31e5d1;
+    --cyan-dim:#1a8f82;
+    --amber:#d9a441;
+    --steel:#4a6fa5;
+    --danger:#ff5d6c;
+    --success:#31e5b0;
+    --text:#eaf1fb;
+    --text-dim:#93a4c4;
+    --border:rgba(120,160,220,0.18);
+    --glow:0 0 24px rgba(49,229,209,0.25);
+    --font-h:'Georgia', 'Cambria', serif;
+    --font-b:'Segoe UI', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:var(--font-b);
+    background:
+      radial-gradient(circle at 15% 10%, rgba(74,111,165,0.18), transparent 45%),
+      radial-gradient(circle at 85% 85%, rgba(217,164,65,0.10), transparent 45%),
+      linear-gradient(160deg, var(--navy) 0%, #060c1a 100%);
+    color:var(--text);
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  #bgcanvas{position:fixed; inset:0; z-index:0; opacity:0.5;}
+  .wrap{position:relative; z-index:1; max-width:900px; margin:0 auto; padding:32px 20px 60px;}
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 22px; border-radius:16px;
+    background:rgba(17,31,61,0.6); border:1px solid var(--border);
+    backdrop-filter:blur(10px);
+    margin-bottom:26px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-dot{width:10px; height:10px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan);}
+  .brand-text{font-size:12px; letter-spacing:2px; color:var(--text-dim); text-transform:uppercase;}
+  .score-pill{
+    display:flex; align-items:center; gap:8px;
+    font-size:13px; font-weight:600; color:var(--cyan);
+    background:rgba(49,229,209,0.08); border:1px solid rgba(49,229,209,0.3);
+    padding:6px 14px; border-radius:999px;
+  }
+
+  .card{
+    background:linear-gradient(160deg, var(--panel), var(--panel2));
+    border:1px solid var(--border);
+    border-radius:22px;
+    padding:38px 34px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.03);
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:''; position:absolute; top:-2px; left:-2px; right:-2px; height:3px;
+    background:linear-gradient(90deg, var(--steel), var(--cyan), var(--amber));
+  }
+
+  /* ---------- START SCREEN ---------- */
+  #start-screen h1{
+    font-family:var(--font-h); font-size:32px; font-weight:700;
+    background:linear-gradient(90deg, #ffffff, var(--cyan));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    margin-bottom:10px; line-height:1.25;
+  }
+  #start-screen .sub{color:var(--text-dim); font-size:14.5px; margin-bottom:26px; line-height:1.6;}
+  .tag-row{display:flex; flex-wrap:wrap; gap:10px; margin-bottom:30px;}
+  .tag{
+    font-size:12px; padding:6px 13px; border-radius:999px;
+    border:1px solid var(--border); color:var(--text-dim);
+    background:rgba(255,255,255,0.02);
+  }
+  .field-label{font-size:12.5px; color:var(--text-dim); margin-bottom:8px; display:block; letter-spacing:0.5px;}
+  input[type=text]{
+    width:100%; padding:14px 16px; border-radius:12px; font-size:15px;
+    background:rgba(6,12,26,0.6); border:1px solid var(--border); color:var(--text);
+    outline:none; transition:border-color .2s, box-shadow .2s;
+  }
+  input[type=text]:focus{border-color:var(--cyan); box-shadow:0 0 0 3px rgba(49,229,209,0.15);}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:14px 28px; border-radius:12px; border:none; cursor:pointer;
+    font-size:15px; font-weight:600; font-family:var(--font-b);
+    transition:transform .15s, box-shadow .15s, opacity .15s;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{
+    background:linear-gradient(90deg, var(--cyan), #24bdb0);
+    color:#04241f; box-shadow:0 8px 24px rgba(49,229,209,0.25);
+  }
+  .btn-primary:hover{box-shadow:0 10px 30px rgba(49,229,209,0.4);}
+  .btn-ghost{
+    background:transparent; border:1px solid var(--border); color:var(--text);
+  }
+  .btn-ghost:hover{border-color:var(--cyan); color:var(--cyan);}
+  .btn-whatsapp{
+    background:linear-gradient(90deg, #25D366, #128C7E); color:#062e21;
+    box-shadow:0 8px 24px rgba(37,211,102,0.3);
+  }
+  .btn[disabled]{opacity:0.4; cursor:not-allowed; pointer-events:none;}
+  .start-actions{margin-top:8px;}
+
+  /* ---------- QUIZ SCREEN ---------- */
+  #quiz-screen{display:none;}
+  .progress-outer{
+    height:8px; border-radius:999px; background:rgba(255,255,255,0.06);
+    overflow:hidden; margin-bottom:22px; position:relative;
+  }
+  .progress-inner{
+    height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg, var(--steel), var(--cyan));
+    transition:width .4s ease;
+  }
+  .qmeta{display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;}
+  .qcount{font-size:13px; color:var(--text-dim); letter-spacing:0.5px;}
+  .qtopic{
+    font-size:11px; text-transform:uppercase; letter-spacing:1.5px;
+    color:var(--amber); background:rgba(217,164,65,0.1); border:1px solid rgba(217,164,65,0.3);
+    padding:4px 12px; border-radius:999px;
+  }
+  .qtext{font-size:19px; line-height:1.5; font-weight:500; margin-bottom:26px; min-height:60px;}
+  .options{display:flex; flex-direction:column; gap:12px; margin-bottom:22px;}
+  .opt{
+    display:flex; align-items:center; gap:14px;
+    padding:15px 18px; border-radius:14px; cursor:pointer;
+    background:rgba(255,255,255,0.02); border:1px solid var(--border);
+    transition:border-color .15s, background .15s, transform .1s;
+    font-size:14.5px;
+  }
+  .opt:hover{border-color:var(--steel); background:rgba(74,111,165,0.08);}
+  .opt-key{
+    width:28px; height:28px; border-radius:8px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,0.05); font-size:12px; font-weight:700; color:var(--text-dim);
+    border:1px solid var(--border);
+  }
+  .opt.correct{border-color:var(--success); background:rgba(49,229,176,0.1);}
+  .opt.correct .opt-key{background:var(--success); color:#04241f; border-color:var(--success);}
+  .opt.wrong{border-color:var(--danger); background:rgba(255,93,108,0.1);}
+  .opt.wrong .opt-key{background:var(--danger); color:#2a0a0d; border-color:var(--danger);}
+  .opt.disabled{cursor:default;}
+  .opt.dim{opacity:0.45;}
+
+  .feedback{
+    display:none; padding:14px 18px; border-radius:12px; font-size:13.5px; line-height:1.55;
+    margin-bottom:18px; border:1px solid var(--border); color:var(--text-dim);
+  }
+  .feedback.show{display:block;}
+  .feedback b{color:var(--text);}
+
+  .quiz-actions{display:flex; justify-content:flex-end;}
+
+  /* dot rail */
+  .rail{display:flex; flex-wrap:wrap; gap:6px; margin-top:28px;}
+  .dot{
+    width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,0.12);
+    transition:background .2s, transform .2s;
+  }
+  .dot.done-correct{background:var(--success);}
+  .dot.done-wrong{background:var(--danger);}
+  .dot.current{transform:scale(1.6); background:var(--cyan);}
+
+  /* ---------- RESULT SCREEN ---------- */
+  #result-screen{display:none;}
+  .result-head{display:flex; gap:30px; align-items:center; margin-bottom:30px; flex-wrap:wrap;}
+  .gauge{position:relative; width:150px; height:150px; flex-shrink:0;}
+  .gauge svg{transform:rotate(-90deg);}
+  .gauge-label{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+  }
+  .gauge-pct{font-size:28px; font-weight:700; font-family:var(--font-h);}
+  .gauge-sub{font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:1px;}
+  .result-title{font-family:var(--font-h); font-size:24px; margin-bottom:6px;}
+  .result-grade{font-size:14px; color:var(--amber); font-weight:600; margin-bottom:10px;}
+  .result-stats{display:flex; gap:22px; font-size:13px; color:var(--text-dim);}
+  .result-stats b{color:var(--text); font-size:15px; display:block;}
+
+  .topic-breakdown{margin-bottom:28px;}
+  .tb-row{display:flex; align-items:center; gap:14px; margin-bottom:12px;}
+  .tb-name{width:190px; font-size:13px; color:var(--text-dim); flex-shrink:0;}
+  .tb-bar-outer{flex:1; height:9px; background:rgba(255,255,255,0.06); border-radius:999px; overflow:hidden;}
+  .tb-bar-inner{height:100%; border-radius:999px; background:linear-gradient(90deg, var(--steel), var(--cyan));}
+  .tb-val{width:46px; text-align:right; font-size:12.5px; color:var(--text-dim); flex-shrink:0;}
+
+  .review{margin-bottom:28px;}
+  .review h3{font-size:14px; color:var(--text-dim); margin-bottom:14px; font-weight:600; letter-spacing:0.5px;}
+  .review-item{
+    border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:10px;
+    background:rgba(255,93,108,0.04);
+  }
+  .review-q{font-size:13.5px; margin-bottom:8px;}
+  .review-a{font-size:12.5px; color:var(--text-dim);}
+  .review-a b{color:var(--success);}
+  .review-empty{
+    text-align:center; padding:24px; color:var(--text-dim); font-size:13.5px;
+    border:1px dashed var(--border); border-radius:12px;
+  }
+
+  .result-actions{display:flex; gap:12px; flex-wrap:wrap; margin-top:8px;}
+
+  footer{text-align:center; color:var(--text-dim); font-size:11.5px; margin-top:30px; letter-spacing:0.5px;}
+
+  @media (max-width:600px){
+    .card{padding:26px 20px;}
+    #start-screen h1{font-size:26px;}
+    .qtext{font-size:16.5px;}
+    .result-stats{gap:14px;}
+  }
+
+  .confetti{position:fixed; top:-10px; width:8px; height:14px; z-index:5; pointer-events:none; opacity:0.9;}
+</style>
+</head>
+<body>
+<canvas id="bgcanvas"></canvas>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-text">TEL-0320 · Antenas y Propagación</span>
+    </div>
+    <div class="score-pill"><span id="live-score">0</span>/30 correctas</div>
+  </div>
+
+  <div class="card" id="start-screen">
+    <h1>Capacidad de canal, multiplexación<br>y modulación</h1>
+    <p class="sub">Quiz de refuerzo de la Sesión 2 · 30 preguntas sobre Nyquist, Shannon-Hartley, FDM/TDM/WDM y modulación analógica/digital, con retroalimentación inmediata y reporte final.</p>
+    <div class="tag-row">
+      <span class="tag">Nyquist</span>
+      <span class="tag">Shannon-Hartley</span>
+      <span class="tag">FDM · TDM · WDM</span>
+      <span class="tag">AM · FM · PM</span>
+      <span class="tag">ASK · FSK · PSK</span>
+      <span class="tag">Caso aplicado</span>
+    </div>
+    <label class="field-label">Tu nombre (para el reporte final)</label>
+    <input type="text" id="student-name" placeholder="Ej. Juan Pérez" maxlength="60">
+    <div class="start-actions" style="margin-top:20px;">
+      <button class="btn btn-primary" id="start-btn">Comenzar quiz →</button>
+    </div>
+  </div>
+
+  <div class="card" id="quiz-screen">
+    <div class="progress-outer"><div class="progress-inner" id="progress-inner"></div></div>
+    <div class="qmeta">
+      <span class="qcount" id="qcount">Pregunta 1/30</span>
+      <span class="qtopic" id="qtopic">Nyquist</span>
+    </div>
+    <div class="qtext" id="qtext"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="quiz-actions">
+      <button class="btn btn-primary" id="next-btn" disabled>Siguiente →</button>
+    </div>
+    <div class="rail" id="rail"></div>
+  </div>
+
+  <div class="card" id="result-screen">
+    <div class="result-head">
+      <div class="gauge">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,0.07)" stroke-width="12" fill="none"/>
+          <circle id="gauge-circle" cx="75" cy="75" r="64" stroke="#31e5d1" stroke-width="12" fill="none"
+            stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="402"/>
+        </svg>
+        <div class="gauge-label">
+          <span class="gauge-pct" id="gauge-pct">0%</span>
+          <span class="gauge-sub">Puntaje</span>
+        </div>
+      </div>
+      <div>
+        <div class="result-title" id="result-title">Resultados</div>
+        <div class="result-grade" id="result-grade"></div>
+        <div class="result-stats">
+          <div><b id="stat-correct">0</b>Correctas</div>
+          <div><b id="stat-wrong">0</b>Incorrectas</div>
+          <div><b id="stat-time">0:00</b>Tiempo total</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topic-breakdown" id="topic-breakdown"></div>
+
+    <div class="review" id="review-wrap">
+      <h3>Preguntas para repasar</h3>
+      <div id="review-list"></div>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn-whatsapp" id="whatsapp-btn">Enviar reporte por WhatsApp</button>
+      <button class="btn btn-ghost" id="retry-btn">Reintentar quiz</button>
+    </div>
+  </div>
+
+  <footer>Ing. Juan Pablo Torrico Hinojosa · UPDS · Ingeniería en Redes y Telecomunicaciones</footer>
+</div>
+
+<script>
+/* ============ BACKGROUND PARTICLE GRID ============ */
+(function(){
+  const c = document.getElementById('bgcanvas');
+  const ctx = c.getContext('2d');
+  let w,h,pts;
+  function resize(){
+    w = c.width = window.innerWidth;
+    h = c.height = window.innerHeight;
+    const n = Math.floor((w*h)/28000);
+    pts = Array.from({length:n}, () => ({
+      x: Math.random()*w, y: Math.random()*h,
+      vx: (Math.random()-0.5)*0.25, vy: (Math.random()-0.5)*0.25
+    }));
+  }
+  function tick(){
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle = 'rgba(49,229,209,0.5)';
+    for(const p of pts){
+      p.x += p.vx; p.y += p.vy;
+      if(p.x<0||p.x>w) p.vx*=-1;
+      if(p.y<0||p.y>h) p.vy*=-1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,1.4,0,Math.PI*2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(74,111,165,0.12)';
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y;
+        const d=Math.hypot(dx,dy);
+        if(d<110){ ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[j].x,pts[j].y); ctx.stroke(); }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', resize);
+  resize(); tick();
+})();
+
+/* ============ QUESTION BANK ============ */
+const QUESTIONS = [
+  {t:"nyquist", q:"¿Qué establece el Teorema de Nyquist?", o:["La capacidad máxima de un canal CON ruido","La atenuación máxima admisible de un cable","La capacidad máxima de un canal IDEAL, SIN ruido","El ancho de banda mínimo legal de una banda"], c:2, e:"Nyquist modela el caso ideal sin ruido; para canales reales con ruido se usa Shannon-Hartley."},
+  {t:"nyquist", q:"En la fórmula C = 2 · B · log₂(M), ¿qué representa M?", o:["El ruido del canal en dB","El número de niveles discretos de la señal","La ganancia de la antena receptora","La frecuencia de la portadora"], c:1, e:"M es el número de niveles de señal usados para codificar la información."},
+  {t:"nyquist", q:"Si B = 4000 Hz y M = 4 niveles, ¿cuál es la capacidad según Nyquist?", o:["16 000 bps","8 000 bps","4 000 bps","32 000 bps"], c:0, e:"C = 2 · 4000 · log₂(4) = 2 · 4000 · 2 = 16 000 bps."},
+  {t:"nyquist", q:"El Teorema de Nyquist asume que el canal…", o:["Tiene ruido térmico significativo","Tiene interferencia entre símbolos severa","Opera solo con modulación digital","Está libre de ruido"], c:3, e:"Es un modelo ideal sin ruido; por eso da un límite superior optimista frente a Shannon-Hartley."},
+  {t:"nyquist", q:"Si se aumenta el número de niveles M manteniendo B constante, la capacidad C de Nyquist…", o:["Aumenta","Disminuye","Se mantiene igual","Se vuelve negativa"], c:0, e:"log₂(M) crece con M, por lo que la capacidad teórica aumenta (en la práctica el ruido limita cuántos niveles son distinguibles)."},
+  {t:"shannon", q:"¿En qué se diferencia la Ley de Shannon-Hartley del Teorema de Nyquist?", o:["Considera la presencia de ruido en el canal","No usa ancho de banda","Solo aplica a fibra óptica","Ignora la relación señal/ruido"], c:0, e:"Shannon-Hartley incorpora la relación señal/ruido (S/N), lo que la hace aplicable a canales reales."},
+  {t:"shannon", q:"¿Cuál es la fórmula correcta de Shannon-Hartley?", o:["C = B · log₂(1 + S/N)","C = B · log₂(M)","C = 2 · B · log₂(M)","C = 10 · log₁₀(S/N)"], c:0, e:"C = B · log₂(1 + S/N) es la fórmula que fija el límite teórico de capacidad con ruido presente."},
+  {t:"shannon", q:"En la fórmula de Shannon-Hartley, la relación S/N debe expresarse como…", o:["Valor directo en decibeles","Porcentaje del 0 al 100","Siempre igual a 1","Razón lineal (adimensional), no en dB"], c:3, e:"Si se tiene el valor en dB hay que convertirlo primero a razón lineal antes de aplicar la fórmula."},
+  {t:"shannon", q:"Un canal de 3 kHz con S/N = 1000 (30 dB) tiene una capacidad máxima aproximada de…", o:["3 kbps","300 kbps","1000 kbps","29.9 kbps"], c:3, e:"C = 3000 · log₂(1001) ≈ 3000 × 9.97 ≈ 29 900 bps ≈ 29.9 kbps, el límite del canal telefónico clásico."},
+  {t:"shannon", q:"¿Por qué se dice que Shannon-Hartley 'fija el techo real' de cualquier radioenlace?", o:["Porque ninguna modulación o codificación puede superar ese límite para un B y S/N dados","Porque ignora el ruido del sistema","Porque solo aplica a enlaces de fibra óptica","Porque es un límite administrativo, no físico"], c:0, e:"Es un límite teórico infranqueable: mejorar la modulación no puede superarlo, solo acercarse más a él."},
+  {t:"shannon", q:"Si la relación señal/ruido es 20 dB, ¿cuál es su valor lineal equivalente?", o:["20","100","200","2"], c:1, e:"S/N (lineal) = 10^(dB/10) = 10^(20/10) = 10² = 100."},
+  {t:"mux", q:"FDM divide el medio de transmisión por…", o:["Tiempo","Longitud de onda","Fase","Frecuencia"], c:3, e:"FDM (frequency division multiplexing): cada señal ocupa una banda de frecuencia distinta."},
+  {t:"mux", q:"TDM divide el medio de transmisión por…", o:["Frecuencia","Amplitud","Tiempo","Longitud de onda"], c:2, e:"TDM (time division multiplexing): cada señal ocupa una franja de tiempo distinta dentro del mismo canal."},
+  {t:"mux", q:"WDM se aplica principalmente en…", o:["Par trenzado","Cable coaxial","Fibra óptica","Enlaces de microondas"], c:2, e:"WDM divide el medio por longitud de onda de luz, un concepto propio de las redes troncales de fibra óptica."},
+  {t:"mux", q:"En FDM, las señales…", o:["Transmiten en franjas de tiempo distintas, nunca al mismo tiempo","Transmiten simultáneamente, cada una en su propia banda de frecuencia","Se transmiten una a la vez, por turnos","Requieren fibra óptica obligatoriamente"], c:1, e:"La característica clave de FDM es la simultaneidad: todas las señales viajan al mismo tiempo, separadas en frecuencia."},
+  {t:"mux", q:"La telefonía digital (jerarquías E1/T1) usa típicamente…", o:["FDM","TDM","WDM","ASK"], c:1, e:"E1/T1 son sistemas clásicos de TDM, dividiendo el canal en franjas de tiempo (time slots)."},
+  {t:"mux", q:"¿Cuál es la diferencia clave entre FDM y WDM, si ambas dividen el medio por frecuencia/longitud de onda?", o:["Son exactamente lo mismo con distinto nombre","WDM es más antigua que FDM","FDM solo funciona dentro de fibra óptica","FDM se usa en medios eléctricos o de radio; WDM es específica de fibra óptica, dividiendo por longitud de onda de luz"], c:3, e:"Comparten el principio (dividir por 'canal espectral'), pero se aplican a dominios físicos distintos."},
+  {t:"mod_analog", q:"En AM (modulación de amplitud), la información se codifica variando…", o:["La frecuencia de la portadora","La amplitud de la portadora","La fase de la portadora","El número de niveles discretos"], c:1, e:"AM = Amplitude Modulation: la amplitud de la portadora sigue la forma de la señal de información."},
+  {t:"mod_analog", q:"En FM, la información se codifica variando…", o:["La amplitud","La fase","La frecuencia","El ancho de banda del canal"], c:2, e:"FM = Frequency Modulation: la frecuencia de la portadora varía en función de la señal."},
+  {t:"mod_analog", q:"PM (modulación de fase) varía…", o:["La fase de la portadora","La amplitud de la portadora","La frecuencia de la portadora","El número de bits transmitidos"], c:0, e:"PM = Phase Modulation: la fase de la portadora cambia de forma continua según la señal de información."},
+  {t:"mod_analog", q:"¿Cuál es el propósito general de la modulación?", o:["Adaptar la señal de información a una portadora para transmitirla eficientemente por el medio disponible","Eliminar por completo el ruido del canal","Aumentar artificialmente la atenuación","Reducir el ancho de banda disponible a cero"], c:0, e:"La modulación adapta la señal en banda base a las condiciones de frecuencia y ancho de banda del canal real."},
+  {t:"mod_digital", q:"ASK (Amplitude Shift Keying) codifica bits conmutando entre estados discretos de…", o:["Fase","Frecuencia","Ancho de banda","Amplitud"], c:3, e:"ASK conmuta la amplitud de la portadora entre niveles discretos para representar bits."},
+  {t:"mod_digital", q:"FSK conmuta entre estados discretos de…", o:["Amplitud","Frecuencia","Fase","Potencia total"], c:1, e:"FSK (Frequency Shift Keying) usa distintas frecuencias discretas para representar los bits."},
+  {t:"mod_digital", q:"PSK conmuta entre estados discretos de…", o:["Amplitud","Fase","Frecuencia","Ancho de banda"], c:1, e:"PSK (Phase Shift Keying) codifica los bits en la fase de la portadora."},
+  {t:"mod_digital", q:"En un enlace de microondas con alta susceptibilidad a desvanecimiento (fading) por amplitud, ¿qué esquema digital es más robusto?", o:["ASK","OOK (variante de ASK)","PSK","Da igual, todos son equivalentes"], c:2, e:"PSK no depende de la amplitud, por lo que resiste mejor las variaciones de potencia causadas por el fading."},
+  {t:"mod_digital", q:"¿Por qué PSK es más robusto que ASK frente al desvanecimiento (fading)?", o:["Porque no usa portadora","Porque tiene menor ancho de banda que ASK","Porque codifica en la fase, no en la amplitud, y el fading afecta principalmente a la amplitud","Porque no requiere sincronización con el receptor"], c:2, e:"El fading degrada la amplitud de la señal recibida; al no depender de ella, PSK mantiene mejor la información."},
+  {t:"aplicado", q:"En el caso aplicado del radioenlace rural, antes de comprometerse con el diseño, ¿qué se debe verificar con Shannon-Hartley?", o:["Que la capacidad requerida sea alcanzable dado el ancho de banda y la S/N estimada","El costo total del proyecto","El color de recubrimiento del cable","La marca comercial de la antena"], c:0, e:"Es un filtro temprano de viabilidad: confirmar en papel que el diseño puede funcionar antes de invertir en equipo."},
+  {t:"aplicado", q:"Frente a un esquema analógico, ¿qué ventaja ofrece un esquema digital (PSK o QAM) para el tramo torre–comunidad?", o:["Requiere menos antenas físicas","Aprovecha mejor el espectro disponible y facilita integrar voz y datos en un mismo enlace","Elimina por completo el ruido del canal","No necesita ancho de banda asignado"], c:1, e:"Los esquemas digitales permiten mayor eficiencia espectral y una integración más flexible de servicios."},
+  {t:"aplicado", q:"Los cálculos preliminares de capacidad de canal de este módulo son la base directa para, más adelante en Antenas y Propagación…", o:["Elegir el color de pintura de la torre","Calcular el precio final del equipo","Determinar el horario de instalación","Estimar el margen de enlace y la ganancia de antena requerida"], c:3, e:"Estos cálculos alimentan directamente el presupuesto de enlace (link budget) que se formaliza en el curso siguiente."},
+  {t:"aplicado", q:"Si el ancho de banda asignado por la licencia de espectro no alcanza según Shannon-Hartley para la capacidad requerida, ¿cuál NO es una solución razonable?", o:["Aumentar la ganancia de antena para mejorar la S/N","Solicitar más ancho de banda","Ignorar el cálculo y proceder con la instalación de todas formas","Considerar un repetidor intermedio en el enlace"], c:2, e:"Ignorar un límite teórico confirmado matemáticamente lleva a un enlace que no cumplirá los requisitos de capacidad."}
+];
+
+const TOPIC_LABELS = {
+  nyquist:"Nyquist", shannon:"Shannon-Hartley", mux:"Multiplexación (FDM/TDM/WDM)",
+  mod_analog:"Modulación analógica", mod_digital:"Modulación digital", aplicado:"Caso aplicado"
+};
+
+/* ============ STATE ============ */
+let current = 0;
+let answers = new Array(QUESTIONS.length).fill(null);
+let answered = false;
+let startTime = null;
+
+const startScreen = document.getElementById('start-screen');
+const quizScreen = document.getElementById('quiz-screen');
+const resultScreen = document.getElementById('result-screen');
+const liveScore = document.getElementById('live-score');
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  startScreen.style.display = 'none';
+  quizScreen.style.display = 'block';
+  startTime = Date.now();
+  buildRail();
+  renderQuestion();
+});
+
+function buildRail(){
+  const rail = document.getElementById('rail');
+  rail.innerHTML = '';
+  QUESTIONS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = 'dot-' + i;
+    rail.appendChild(d);
+  });
+}
+function updateRail(){
+  QUESTIONS.forEach((_, i) => {
+    const d = document.getElementById('dot-' + i);
+    d.classList.remove('current','done-correct','done-wrong');
+    if (i === current) d.classList.add('current');
+    else if (answers[i] !== null) {
+      d.classList.add(answers[i] === QUESTIONS[i].c ? 'done-correct' : 'done-wrong');
+    }
+  });
+}
+
+function renderQuestion(){
+  answered = false;
+  const q = QUESTIONS[current];
+  document.getElementById('progress-inner').style.width = ((current)/QUESTIONS.length*100) + '%';
+  document.getElementById('qcount').textContent = `Pregunta ${current+1}/${QUESTIONS.length}`;
+  document.getElementById('qtopic').textContent = TOPIC_LABELS[q.t];
+  document.getElementById('qtext').textContent = q.q;
+  const optsWrap = document.getElementById('options');
+  optsWrap.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  q.o.forEach((opt, idx) => {
+    const el = document.createElement('div');
+    el.className = 'opt';
+    el.innerHTML = `<span class="opt-key">${letters[idx]}</span><span>${opt}</span>`;
+    el.addEventListener('click', () => selectAnswer(idx));
+    optsWrap.appendChild(el);
+  });
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('next-btn').disabled = true;
+  document.getElementById('next-btn').textContent = current === QUESTIONS.length - 1 ? 'Ver resultados →' : 'Siguiente →';
+  updateRail();
+}
+
+function selectAnswer(idx){
+  if (answered) return;
+  answered = true;
+  const q = QUESTIONS[current];
+  answers[current] = idx;
+  const opts = document.querySelectorAll('#options .opt');
+  opts.forEach((el, i) => {
+    el.classList.add('disabled');
+    if (i === q.c) el.classList.add('correct');
+    else if (i === idx) el.classList.add('wrong');
+    else el.classList.add('dim');
+  });
+  const fb = document.getElementById('feedback');
+  fb.classList.add('show');
+  fb.innerHTML = (idx === q.c ? '<b>Correcto.</b> ' : '<b>Incorrecto.</b> ') + q.e;
+  document.getElementById('next-btn').disabled = false;
+  liveScore.textContent = answers.filter((a,i) => a === QUESTIONS[i].c).length;
+  updateRail();
+}
+
+document.getElementById('next-btn').addEventListener('click', () => {
+  if (current < QUESTIONS.length - 1) {
+    current++;
+    renderQuestion();
+  } else {
+    showResults();
+  }
+});
+
+/* ============ RESULTS ============ */
+function showResults(){
+  quizScreen.style.display = 'none';
+  resultScreen.style.display = 'block';
+
+  const correct = answers.filter((a,i) => a === QUESTIONS[i].c).length;
+  const wrong = QUESTIONS.length - correct;
+  const pct = Math.round((correct/QUESTIONS.length)*100);
+  const elapsedSec = Math.round((Date.now()-startTime)/1000);
+  const mm = Math.floor(elapsedSec/60), ss = elapsedSec%60;
+
+  document.getElementById('gauge-pct').textContent = pct + '%';
+  const circumference = 2*Math.PI*64;
+  const circle = document.getElementById('gauge-circle');
+  circle.setAttribute('stroke-dasharray', circumference);
+  setTimeout(() => {
+    circle.style.transition = 'stroke-dashoffset 1s ease';
+    circle.setAttribute('stroke-dashoffset', circumference - (pct/100)*circumference);
+  }, 100);
+  circle.setAttribute('stroke', pct >= 70 ? '#31e5d1' : pct >= 50 ? '#d9a441' : '#ff5d6c');
+
+  let grade, title;
+  if (pct >= 90) { grade = 'Excelente dominio del tema'; title='¡Resultados excelentes!'; }
+  else if (pct >= 70) { grade = 'Buen dominio, con detalles por afinar'; title='Buen resultado'; }
+  else if (pct >= 50) { grade = 'Nivel intermedio, requiere repaso'; title='Resultado moderado'; }
+  else { grade = 'Se recomienda repasar la Sesión 2 completa'; title='Necesita refuerzo'; }
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-grade').textContent = grade;
+  document.getElementById('stat-correct').textContent = correct;
+  document.getElementById('stat-wrong').textContent = wrong;
+  document.getElementById('stat-time').textContent = mm+':'+String(ss).padStart(2,'0');
+
+  // topic breakdown
+  const topicStats = {};
+  QUESTIONS.forEach((q,i) => {
+    if (!topicStats[q.t]) topicStats[q.t] = {correct:0, total:0};
+    topicStats[q.t].total++;
+    if (answers[i] === q.c) topicStats[q.t].correct++;
+  });
+  const tb = document.getElementById('topic-breakdown');
+  tb.innerHTML = '';
+  Object.keys(TOPIC_LABELS).forEach(key => {
+    const st = topicStats[key] || {correct:0,total:0};
+    const p = st.total ? Math.round((st.correct/st.total)*100) : 0;
+    const row = document.createElement('div');
+    row.className = 'tb-row';
+    row.innerHTML = `<span class="tb-name">${TOPIC_LABELS[key]}</span>
+      <div class="tb-bar-outer"><div class="tb-bar-inner" style="width:${p}%"></div></div>
+      <span class="tb-val">${st.correct}/${st.total}</span>`;
+    tb.appendChild(row);
+  });
+
+  // review list
+  const reviewList = document.getElementById('review-list');
+  reviewList.innerHTML = '';
+  const wrongIdx = QUESTIONS.map((q,i)=>i).filter(i => answers[i] !== QUESTIONS[i].c);
+  if (wrongIdx.length === 0) {
+    reviewList.innerHTML = '<div class="review-empty">Sin errores — respondiste correctamente las 30 preguntas.</div>';
+  } else {
+    wrongIdx.forEach(i => {
+      const q = QUESTIONS[i];
+      const div = document.createElement('div');
+      div.className = 'review-item';
+      div.innerHTML = `<div class="review-q">${i+1}. ${q.q}</div>
+        <div class="review-a">Tu respuesta: ${q.o[answers[i]]} &nbsp;·&nbsp; Correcta: <b>${q.o[q.c]}</b></div>`;
+      reviewList.appendChild(div);
+    });
+  }
+
+  if (pct >= 70) launchConfetti();
+
+  document.getElementById('whatsapp-btn').onclick = () => sendWhatsApp(correct, wrong, pct, mm, ss, topicStats);
+}
+
+document.getElementById('retry-btn').addEventListener('click', () => {
+  current = 0; answers = new Array(QUESTIONS.length).fill(null); answered = false;
+  liveScore.textContent = '0';
+  resultScreen.style.display = 'none';
+  quizScreen.style.display = 'block';
+  startTime = Date.now();
+  buildRail();
+  renderQuestion();
+});
+
+/* ============ WHATSAPP REPORT ============ */
+function sendWhatsApp(correct, wrong, pct, mm, ss, topicStats){
+  const name = (document.getElementById('student-name').value || 'Estudiante').trim();
+  const now = new Date();
+  const fecha = now.toLocaleDateString('es-BO') + ' ' + now.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'});
+
+  let msg = `*Reporte de Quiz — TEL-0320*\n`;
+  msg += `Tema: Capacidad de canal, multiplexación y modulación\n`;
+  msg += `Estudiante: ${name}\n`;
+  msg += `Fecha: ${fecha}\n\n`;
+  msg += `Puntaje: ${correct}/${QUESTIONS.length} (${pct}%)\n`;
+  msg += `Tiempo: ${mm}:${String(ss).padStart(2,'0')}\n\n`;
+  msg += `*Desglose por tema:*\n`;
+  Object.keys(TOPIC_LABELS).forEach(key => {
+    const st = topicStats[key] || {correct:0,total:0};
+    msg += `- ${TOPIC_LABELS[key]}: ${st.correct}/${st.total}\n`;
+  });
+  const wrongIdx = QUESTIONS.map((q,i)=>i).filter(i => answers[i] !== QUESTIONS[i].c);
+  if (wrongIdx.length > 0) {
+    msg += `\n*Temas a repasar (${wrongIdx.length} preguntas falladas):*\n`;
+    const uniqueTopics = [...new Set(wrongIdx.map(i => TOPIC_LABELS[QUESTIONS[i].t]))];
+    uniqueTopics.forEach(t => msg += `- ${t}\n`);
+  } else {
+    msg += `\nSin errores en el quiz.`;
+  }
+
+  const phone = '59177905794';
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+/* ============ CONFETTI ============ */
+function launchConfetti(){
+  const colors = ['#31e5d1','#d9a441','#4a6fa5','#31e5b0'];
+  for (let i=0; i<60; i++){
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.style.left = Math.random()*100 + 'vw';
+    el.style.background = colors[Math.floor(Math.random()*colors.length)];
+    el.style.transform = `rotate(${Math.random()*360}deg)`;
+    el.style.animation = `fall ${2+Math.random()*2}s linear forwards`;
+    el.style.animationDelay = (Math.random()*0.6)+'s';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 4500);
+  }
+}
+const styleSheet = document.createElement('style');
+styleSheet.textContent = `@keyframes fall{to{transform:translateY(105vh) rotate(360deg); opacity:0.3;}}`;
+document.head.appendChild(styleSheet);
+
+/* ============ KEYBOARD SUPPORT ============ */
+document.addEventListener('keydown', (e) => {
+  if (quizScreen.style.display !== 'block') return;
+  if (['1','2','3','4'].includes(e.key) && !answered) {
+    const idx = parseInt(e.key) - 1;
+    const opts = document.querySelectorAll('#options .opt');
+    if (opts[idx]) selectAnswer(idx);
+  }
+  if (e.key === 'Enter' && answered) {
+    document.getElementById('next-btn').click();
+  }
+});
+</script>
+</body>
+</html>
